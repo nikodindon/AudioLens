@@ -140,6 +140,9 @@ async def run_once(
                         result["finals"].append(
                             {
                                 "segment_id": item.get("segment_id"),
+                                "whisper_model": item.get("whisper_model"),
+                                "whisper_device": item.get("whisper_device"),
+                                "whisper_compute_type": item.get("whisper_compute_type"),
                                 "start_ms": item.get("start_ms"),
                                 "end_ms": end,
                                 "arrival_ms": round(elapsed, 3),
@@ -280,7 +283,7 @@ async def benchmark(args: argparse.Namespace) -> dict[str, Any]:
         "limitations": [
             "Segment media timestamps can omit trimmed silence; media lag is only an estimate.",
             "Local send acceptance does not prove server receipt; no audio acknowledgement exists.",
-            "ready model is not proof of the model used by inference.",
+            "Per-final metadata identifies inference; older servers do not provide it.",
             "Warmup is session warmup, not a controlled cold model restart.",
         ],
     }

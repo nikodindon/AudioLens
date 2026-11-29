@@ -74,3 +74,46 @@ async def test_receives_final_during_send_without_exposing_text():
     assert result["finals"][0]["arrival_ms"] < result["audio_ms"]
     assert result["all_bytes_accepted_locally"]
     assert "secret conversation" not in json.dumps(result)
+
+
+async def test_slow_server_exposes_media_lag_without_claiming_its_cause():
+    async def handler(ws):
+        await ws.recv()
+        await ws.send(json.dumps({"type": "ready", "session_id": "test"}))
+        async for message in ws:
+            if isinstance(message, bytes):
+                await asyncio.sleep(0.12)  # slower than the 50 ms real-time frames
+            else:
+                await ws.send(
+                    json.dumps(
+                        {
+                            "type": "final",
+                            "segment_id": 0,
+                            "start_ms": 0,
+                            "end_ms": 200,
+                            "text_src": "must never be included",
+                            "whisper_model": "tiny",
+                            "whisper_device": "cpu",
+                            "whisper_compute_type": "int8",
+                        }
+                    )
+                )
+                break
+        await ws.close()
+
+    async with serve(handler, "127.0.0.1", 0) as server:
+        port = server.sockets[0].getsockname()[1]
+        settings = {
+            "model": "tiny",
+            "source": "ja",
+            "target": "fr",
+            "translate": False,
+            "partials": False,
+            "mode": "live",
+            "frame_ms": 50,
+        }
+        result = await run_once(f"ws://127.0.0.1:{port}/ws", bytes(6400), settings, "test", 3)
+    final = result["finals"][0]
+    assert final["estimated_media_lag_ms"] >= 200
+    assert final["whisper_model"] == "tiny"
+    assert "must never be included" not in json.dumps(result)
