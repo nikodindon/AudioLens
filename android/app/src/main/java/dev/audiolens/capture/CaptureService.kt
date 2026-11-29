@@ -53,6 +53,7 @@ class CaptureService : Service() {
     private var finished = false
     private var started = false
     private var metricsEnabled = false
+    @Volatile private var metricsSessionId = "unknown"
     private var lastMetricNs = 0L
     private val sendFailureReported = AtomicBoolean(false)
     private val projectionCallback = object : MediaProjection.Callback() {
@@ -126,7 +127,11 @@ class CaptureService : Service() {
                         val type = j.optString("type")
                         if (stopping && type != "final" && type != "error") return@post
                         when (type) {
-                            "ready" -> LiveTranscriptHolder.status = CaptureStatus.ACTIVE
+                            "ready" -> {
+                                val id = j.optString("session_id")
+                                metricsSessionId = if (id.matches(Regex("[a-f0-9]{12}"))) id else "unknown"
+                                LiveTranscriptHolder.status = CaptureStatus.ACTIVE
+                            }
                             "partial" -> LiveTranscriptHolder.status = CaptureStatus.TRANSCRIBING
                             "final" -> {
                                 val src = j.optString("text_src", "").trim()
@@ -138,7 +143,8 @@ class CaptureService : Service() {
                                 }
                                 if (metricsEnabled) {
                                     val elapsedMs = (android.os.SystemClock.elapsedRealtimeNanos() - receivedNs) / 1_000_000.0
-                                    android.util.Log.i("AudioLensMetrics", "stage=receive_to_overlay_ms duration_ms=$elapsedMs")
+                                    val segmentId = j.optInt("segment_id", -1)
+                                    android.util.Log.i("AudioLensMetrics", "stage=receive_to_overlay_ms duration_ms=$elapsedMs receive_monotonic_ns=$receivedNs session_id=$metricsSessionId segment_id=$segmentId")
                                 }
                                 if (!stopping) LiveTranscriptHolder.status = CaptureStatus.ACTIVE
                             }
@@ -237,7 +243,7 @@ class CaptureService : Service() {
                 val result = live?.sendBinary(chunk) ?: AudioSendResult.DISCONNECTED
                 if (metricsEnabled && startNs - lastMetricNs >= 5_000_000_000L) {
                     val elapsedMs = (android.os.SystemClock.elapsedRealtimeNanos() - startNs) / 1_000_000.0
-                    android.util.Log.i("AudioLensMetrics", "stage=audio_enqueue duration_ms=$elapsedMs queued_bytes=${live?.queuedBytes() ?: 0} frame_bytes=${chunk.size}")
+                    android.util.Log.i("AudioLensMetrics", "stage=audio_enqueue duration_ms=$elapsedMs read_complete_monotonic_ns=$startNs audio_ms=${chunk.size / 32.0} session_id=$metricsSessionId queued_bytes=${live?.queuedBytes() ?: 0} frame_bytes=${chunk.size}")
                     lastMetricNs = startNs
                 }
                 if (result != AudioSendResult.SENT && sendFailureReported.compareAndSet(false, true)) {

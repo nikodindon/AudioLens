@@ -43,3 +43,19 @@ async def test_translation_exception_does_not_leak_content(config, caplog):
     with caplog.at_level(logging.DEBUG):
         assert await session._translate("private-content-token", "ru") is None
     assert "private-content-token" not in caplog.text
+
+
+async def test_session_scope_propagates_to_thread_without_private_payload(monkeypatch, caplog):
+    import asyncio
+
+    from app.telemetry import event, session_scope
+
+    monkeypatch.setenv("AUDIO_LENS_METRICS", "1")
+    with caplog.at_level(logging.INFO, logger="audiolens.metrics"):
+        with session_scope("generated-session"):
+            await asyncio.to_thread(event, "audio_frame_bytes", 3200)
+        event("result_final", 3)
+    assert "session_id=generated-session" in caplog.text
+    assert "session_id=none" in caplog.text
+    assert "value=3200" in caplog.text
+    assert "monotonic_ms=" in caplog.text
