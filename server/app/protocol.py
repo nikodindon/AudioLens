@@ -127,6 +127,9 @@ class FinalMessage(BaseModel):
     end_ms: int
     src_lang: str
     src_lang_prob: float
+    whisper_model: str | None = None
+    whisper_device: str | None = None
+    whisper_compute_type: str | None = None
     text_src: str
     text_tgt: str | None = None
 

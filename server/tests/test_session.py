@@ -123,3 +123,72 @@ def test_audio_after_finalize_is_rejected(config: Config) -> None:
     with pytest.raises(AudioError) as excinfo:
         session.accept_audio(b"\x00\x00")
     assert excinfo.value.code == "session_closed"
+
+
+async def test_model_selected_for_partial_and_final(config, monkeypatch):
+    engine = FakeEngine(ModelSpec("tiny", "cpu", "int8"))
+    session = Session(config, engine, requested_model="tiny")
+    await _force_vad(session, monkeypatch)
+    session.accept_audio(np.zeros(16000, dtype="<i2").tobytes())
+    await session.process()
+    final = (await session.finalize())[0]
+    assert len(engine.calls) == 2
+    assert all(call["requested_model"] == "tiny" for call in engine.calls)
+    assert (final.whisper_model, final.whisper_device, final.whisper_compute_type) == (
+        "tiny",
+        "cpu",
+        "int8",
+    )
+
+
+async def test_trimmed_silence_does_not_shift_next_segment(config, monkeypatch):
+    engine = FakeEngine(make_spec())
+    session = Session(config, engine)
+
+    async def vad(audio):
+        # The last half of the first second is silent.
+        flags = np.zeros(audio.size // 512, dtype=np.float32)
+        flags[:15] = 1
+        return flags
+
+    monkeypatch.setattr(session, "_vad_probs", vad)
+    session.set_live_config(partials=False)
+    session.accept_audio(np.zeros(16000, dtype="<i2").tobytes())
+    first = (await session.process())[0]
+    assert first.start_ms == 0
+    assert first.end_ms == 480
+    for size in (333, 777, 14890):
+        session.accept_audio(np.zeros(size, dtype="<i2").tobytes())
+    second = (await session.finalize())[0]
+    assert second.start_ms == 1000
+    assert second.end_ms == 2000
+    assert session.audio_seconds == 2
+
+
+def test_total_limit_counts_trimmed_silence(config_factory):
+    config = config_factory(server={"max_audio_seconds": 10})
+    session = Session(config, FakeEngine(make_spec()))
+    session.accept_audio(np.zeros(16000 * 6, dtype="<i2").tobytes())
+    session._reset_current()
+    with pytest.raises(AudioError):
+        session.accept_audio(np.zeros(16000 * 5, dtype="<i2").tobytes())
+
+
+async def test_forced_segment_and_new_session_have_independent_timelines(
+    config_factory, monkeypatch
+):
+    config = config_factory(vad={"max_segment_s": 1.0, "min_speech_ms": 100})
+    first = Session(config, FakeEngine(make_spec()))
+    await _force_vad(first, monkeypatch)
+    first.set_live_config(partials=False)
+    for size in (1001, 4099, 10900):
+        first.accept_audio(np.zeros(size, dtype="<i2").tobytes())
+    final = (await first.process())[0]
+    assert (final.start_ms, final.end_ms) == (0, 1000)
+    first.accept_audio(np.zeros(8000, dtype="<i2").tobytes())
+    final = (await first.finalize())[0]
+    assert (final.start_ms, final.end_ms) == (1000, 1500)
+    reconnected = Session(config, FakeEngine(make_spec()))
+    reconnected.accept_audio(np.zeros(8000, dtype="<i2").tobytes())
+    final = (await reconnected.finalize())[0]
+    assert (final.start_ms, final.end_ms) == (0, 500)

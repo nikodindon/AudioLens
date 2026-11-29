@@ -114,6 +114,7 @@ def main() -> None:
     parser.add_argument("--runs", type=int, default=20)
     parser.add_argument("--frame-ms", type=int, choices=[20, 50, 100], default=100)
     parser.add_argument("--silence-ms", type=int, default=200)
+    parser.add_argument("--duration-s", type=int, choices=[2, 5, 10, 12], default=5)
     parser.add_argument("--output", type=Path, default=Path("/tmp/audiolens-vad-ab.json"))
     args = parser.parse_args()
     if args.runs < 1 or args.silence_ms < 0:
@@ -121,9 +122,9 @@ def main() -> None:
     os.environ["OMP_NUM_THREADS"] = "1"
     with tempfile.TemporaryDirectory(prefix="audiolens-vad-ab-") as tmp:
         voice = make_audio(Path(tmp) / "voice.wav")
-        audio = np.concatenate([voice, np.zeros(args.silence_ms * 16, dtype=np.float32), voice])[
-            :80000
-        ]
+        pattern = np.concatenate([voice, np.zeros(args.silence_ms * 16, dtype=np.float32)])
+        target_samples = args.duration_s * 16000
+        audio = np.tile(pattern, math.ceil(target_samples / len(pattern)))[:target_samples]
         model = get_vad_model()
         model(audio[:WINDOW].copy(), WINDOW)  # warm-up
         trials = [run_trial(model, audio, args.frame_ms) for _ in range(args.runs)]

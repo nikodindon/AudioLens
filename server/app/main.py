@@ -46,7 +46,7 @@ from .protocol import (
 )
 from .session import AudioError, Session
 from .stt import ModelLoadError, ModelSpec, WhisperEngine
-from .telemetry import measure
+from .telemetry import event, measure, session_scope
 from .translate import build_translator
 
 logger = logging.getLogger(__name__)
@@ -251,6 +251,7 @@ def create_app(
                 raise HTTPException(status_code=503, detail=str(exc)) from exc
             result = await engine.transcribe(
                 audio,
+                requested_model=spec.model,
                 language=None if source_lang == "auto" else source_lang,
                 task="transcribe",
                 beam_size=current.whisper.beam_size,
@@ -286,9 +287,9 @@ def create_app(
                 "src_lang": result.language,
                 "src_lang_prob": round(float(result.language_probability), 4),
                 "duration_s": round(result.duration_s, 2),
-                "model": spec.model,
-                "device": spec.device,
-                "compute_type": spec.compute_type,
+                "model": result.spec.model,
+                "device": result.spec.device,
+                "compute_type": result.spec.compute_type,
                 "segments": segments,
             }
         finally:
@@ -380,7 +381,8 @@ def create_app(
 
         engine_ref: WhisperEngine = app.state.engine
         try:
-            spec = await engine_ref.ensure_model(message.whisper_model)
+            with measure("model_load_or_lookup"):
+                spec = await engine_ref.ensure_model(message.whisper_model)
         except ModelLoadError as exc:
             logger.error("model load failed (%s)", type(exc).__name__)
             await _fail(websocket, "model_unavailable", str(exc), WS_INTERNAL_ERROR)
@@ -392,7 +394,7 @@ def create_app(
             )
             return
 
-        session = Session(current, engine_ref, app.state.translator)
+        session = Session(current, engine_ref, app.state.translator, requested_model=spec.model)
         session.set_live_config(
             source_lang=message.source_lang,
             target_lang=message.target_lang,
@@ -423,7 +425,8 @@ def create_app(
                     translate=message.translate,
                 ),
             )
-            await _run_session(websocket, session)
+            with session_scope(session.id):
+                await _run_session(websocket, session)
         except WebSocketDisconnect:
             logger.info("session %s disconnected", session.id)
         finally:
@@ -446,6 +449,7 @@ def create_app(
 
             data = incoming.get("bytes")
             if data is not None:
+                event("audio_frame_bytes", len(data))
                 try:
                     session.accept_audio(data)
                 except AudioError as exc:
@@ -461,6 +465,8 @@ def create_app(
                     )
                     return
                 for produced in generated:
+                    if produced.type in ("partial", "final"):
+                        event("result_" + produced.type, produced.segment_id)
                     await _send(websocket, produced)
                 continue
 
@@ -487,13 +493,16 @@ def create_app(
                     "session %s stop requested (%.1fs audio)", session.id, session.audio_seconds
                 )
                 try:
-                    finals = await session.finalize()
+                    with measure("stop_finalize"):
+                        finals = await session.finalize()
                 except Exception:
                     await _fail(
                         websocket, "internal_error", "transcription failed", WS_INTERNAL_ERROR
                     )
                     return
                 for final in finals:
+                    if final.type == "final":
+                        event("result_final", final.segment_id)
                     await _send(websocket, final)
                 with contextlib.suppress(RuntimeError):
                     await websocket.close(code=1000)
