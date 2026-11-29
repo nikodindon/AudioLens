@@ -1,0 +1,152 @@
+{
+  "kind": "isolated Silero experiment, not production",
+  "runs": 3,
+  "audio_s": 5.0,
+  "frame_ms": 100,
+  "silence_ms": 200,
+  "threshold_mismatches": 0,
+  "equal_final_runs": 3,
+  "full_total_cpu_ms": {
+    "median": 433.2214,
+    "p95": 446.831
+  },
+  "incremental_total_cpu_ms": {
+    "median": 55.324,
+    "p95": 55.6601
+  },
+  "trials": [
+    {
+      "frame_ms": 100,
+      "prefixes": 50,
+      "threshold_mismatches": 0,
+      "final_flags_equal": true,
+      "full_flags_sha256": "48a5283179b8bdf5d509563ac5b158e0da002190cbb2fa416445154271b585bb",
+      "candidate_flags_sha256": "48a5283179b8bdf5d509563ac5b158e0da002190cbb2fa416445154271b585bb",
+      "max_probability_difference": 0.0,
+      "full_ms": {
+        "median": 8.4376,
+        "p95": 18.5843
+      },
+      "incremental_ms": {
+        "median": 1.0905,
+        "p95": 1.679
+      },
+      "full_total_cpu_ms": 446.83097300000054,
+      "incremental_total_cpu_ms": 55.660066999999586,
+      "full_ms_by_accumulated_second": {
+        "1": {
+          "median": 1.9481,
+          "p95": 3.3442
+        },
+        "2": {
+          "median": 5.3175,
+          "p95": 7.3363
+        },
+        "3": {
+          "median": 8.4376,
+          "p95": 10.1049
+        },
+        "4": {
+          "median": 11.9027,
+          "p95": 13.3215
+        },
+        "5": {
+          "median": 15.8155,
+          "p95": 21.1536
+        }
+      }
+    },
+    {
+      "frame_ms": 100,
+      "prefixes": 50,
+      "threshold_mismatches": 0,
+      "final_flags_equal": true,
+      "full_flags_sha256": "48a5283179b8bdf5d509563ac5b158e0da002190cbb2fa416445154271b585bb",
+      "candidate_flags_sha256": "48a5283179b8bdf5d509563ac5b158e0da002190cbb2fa416445154271b585bb",
+      "max_probability_difference": 0.0,
+      "full_ms": {
+        "median": 8.7593,
+        "p95": 17.2684
+      },
+      "incremental_ms": {
+        "median": 1.0789,
+        "p95": 1.3268
+      },
+      "full_total_cpu_ms": 433.2214,
+      "incremental_total_cpu_ms": 54.798779999999155,
+      "full_ms_by_accumulated_second": {
+        "1": {
+          "median": 1.8462,
+          "p95": 3.3546
+        },
+        "2": {
+          "median": 5.2793,
+          "p95": 6.4404
+        },
+        "3": {
+          "median": 8.7593,
+          "p95": 9.9507
+        },
+        "4": {
+          "median": 11.4837,
+          "p95": 13.1849
+        },
+        "5": {
+          "median": 16.0803,
+          "p95": 17.9771
+        }
+      }
+    },
+    {
+      "frame_ms": 100,
+      "prefixes": 50,
+      "threshold_mismatches": 0,
+      "final_flags_equal": true,
+      "full_flags_sha256": "48a5283179b8bdf5d509563ac5b158e0da002190cbb2fa416445154271b585bb",
+      "candidate_flags_sha256": "48a5283179b8bdf5d509563ac5b158e0da002190cbb2fa416445154271b585bb",
+      "max_probability_difference": 0.0,
+      "full_ms": {
+        "median": 9.2327,
+        "p95": 16.3627
+      },
+      "incremental_ms": {
+        "median": 1.0653,
+        "p95": 1.6651
+      },
+      "full_total_cpu_ms": 431.83415699999966,
+      "incremental_total_cpu_ms": 55.32399700000056,
+      "full_ms_by_accumulated_second": {
+        "1": {
+          "median": 1.8472,
+          "p95": 3.3344
+        },
+        "2": {
+          "median": 5.2084,
+          "p95": 6.5099
+        },
+        "3": {
+          "median": 9.2327,
+          "p95": 12.968
+        },
+        "4": {
+          "median": 11.6026,
+          "p95": 13.0331
+        },
+        "5": {
+          "median": 14.9129,
+          "p95": 17.5748
+        }
+      }
+    }
+  ],
+  "measurement_context": {
+    "date": "2026-11-29",
+    "cpu": "Intel i5-8300H",
+    "threads": 1,
+    "nice": 19,
+    "gpu_used": false,
+    "translation_used": false,
+    "corpus": "synthetic signal from benchmark_vad_ab.py",
+    "note": "Three trials; high percentiles are not robust. The incremental VAD is experimental and not deployed."
+  }
+}
