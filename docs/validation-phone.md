@@ -21,3 +21,9 @@ Cette procédure est une préparation : elle ne constitue pas une autorisation d
 ## Retour arrière
 
 Un retour reproductible nécessite une copie **identifiée et vérifiée à l'avance** du serveur de référence, de sa configuration privée, des modèles et de l'APK ciblé. Préparer ces éléments avant d'arrêter quoi que ce soit ; les conserver hors du dépôt. Après accord spécifique, arrêter seulement l'instance à remplacer et relancer la copie identifiée avec sa configuration, puis vérifier `/health` et le parcours sur appareil. Si la sauvegarde du code réellement chargé n'a pas pu être attestée, le retour exact reste incertain : préserver le processus actuel jusqu'à validation d'une alternative.
+
+## Qualification v0.2
+
+Le dernier contrôle ADB détectait un appareil non autorisé : identifier et autoriser l'appareil depuis son écran seulement avec l'accord du propriétaire. Préserver les deux applications et leurs données ; une installation de la variante Dev existante peut la remplacer. Prévoir un troisième identifiant pour une installation parallèle, ou obtenir l'accord explicite avant mise à jour.
+
+Sur serveur et corpus de test autorisés, relever la réception des trames et la mise à jour de vue par horloges locales, puis essayer successivement YouTube et TikTok, les permissions de capture, la traduction, le déplacement de l'overlay, l'arrêt et le dernier segment. `receive_to_overlay_ms` s'arrête à l'affectation du texte à la vue ; ce n'est ni le dessin d'une frame ni sa présentation physique. Ne pas conserver de contenu privé. Avant toute installation, vérifier l'identifiant APK et son effet sur les applications déjà présentes.

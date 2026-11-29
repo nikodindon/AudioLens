@@ -192,3 +192,9 @@ failed or timed-out finalization is reported as potentially incomplete. An
 operating-system process kill cannot guarantee delivery of the final segment.
 Clip mode buffers its recording until `stop`, bounded by
 `server.max_audio_seconds`; long clips increase memory and inference time.
+
+### Timing and actual inference metadata (Sprint 01B)
+
+`final.start_ms` is the start of the buffered PCM segment on the session sample timeline, including any leading silence. `final.end_ms` is the end of audio submitted to Whisper, which may exclude trailing silence. Consumed trailing silence advances the next segment's start, so gaps are preserved. These are **not** VAD speech onset/offset timestamps; a forced final at stop can include trailing silence. Positions derive from integer 16 kHz sample counts and are rounded only when emitted. A new WebSocket session starts a new timeline; no continuity is inferred across reconnects. The session duration limit now counts all received PCM samples, including discarded silence. This corrects previously compressed timestamps and may enforce the duration limit earlier in silence-heavy streams.
+
+A `final` additionally includes `whisper_model`, `whisper_device`, and `whisper_compute_type` from the actual inference, including fallback. Older clients can ignore these additive fields. `ready` is the initial selection, not proof that a later inference retained the same device after a reload. Benchmarks must record each final's fields; absence means an older server cannot substantiate the actual inference metadata.

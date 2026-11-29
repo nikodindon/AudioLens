@@ -30,3 +30,7 @@ nice -n 19 env PYTHONPATH=. OMP_NUM_THREADS=1 HF_HUB_OFFLINE=1 \
   .venv/bin/python tools/benchmark_vad_ab.py --runs 3 --frame-ms 100 \
   --silence-ms 200 --output /tmp/audiolens-v02-vad.json
 ```
+
+### Précision depuis Sprint 01B
+
+Sur le serveur corrigé, la chronologie `final` utilise les échantillons PCM entiers reçus et ne compresse plus les silences retirés entre segments. Elle commence néanmoins au début du tampon, pas au début acoustique de parole, et la fin à l'arrêt peut inclure du silence. Elle mesure le calendrier du média, pas une fin de parole exacte. Le benchmark enregistre les métadonnées effectives de chaque final ; l'absence de ces champs sur un serveur antérieur interdit d'affirmer le modèle réellement utilisé. Les métriques serveur restent groupées par session, sans corrélation systématique des durées STT aux identifiants de segment. Le benchmark ne garantit pas encore la mesure de toutes les files, du retard du dernier mot ou des pertes acoustiques.
