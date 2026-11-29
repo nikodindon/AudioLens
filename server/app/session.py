@@ -40,10 +40,12 @@ class Session:
         engine: WhisperEngine,
         translator=None,
         session_id: str | None = None,
+        requested_model: str | None = None,
     ) -> None:
         self.id = session_id or _new_id()
         self.config = config
         self.engine = engine
+        self.requested_model = requested_model
         self.translator = translator
 
         self.source_lang = "auto"
@@ -58,7 +60,8 @@ class Session:
         self._vad_model: Any = None
         self._vad_lock = asyncio.Lock()
 
-        self._committed_seconds = 0.0
+        self._received_samples = 0
+        self._consumed_samples = 0
         self._current_chunks: list[np.ndarray] = []
         self._current_seconds = 0.0
         self._speech_seen = False
@@ -82,17 +85,15 @@ class Session:
         if len(frame) % BYTES_PER_SAMPLE != 0:
             raise AudioError("bad_audio_frame", f"expected even byte length, got {len(frame)}")
         samples = np.frombuffer(frame, dtype="<i2").astype(np.float32) / 32768.0
-        if (
-            self._committed_seconds + self._current_seconds + samples.size / SAMPLE_RATE
-            > self._max_seconds
-        ):
+        if self._received_samples + samples.size > self._max_seconds * SAMPLE_RATE:
             raise AudioError("audio_too_long", f"session exceeds {self._max_seconds}s audio limit")
         self._current_chunks.append(samples)
+        self._received_samples += samples.size
         self._current_seconds += samples.size / SAMPLE_RATE
 
     @property
     def audio_seconds(self) -> float:
-        return self._committed_seconds + self._current_seconds
+        return self._received_samples / SAMPLE_RATE
 
     # ------------------------------------------------------------------ #
     # VAD + segmentation
@@ -222,6 +223,7 @@ class Session:
             with measure("stt_total"):
                 result = await self.engine.transcribe(
                     audio,
+                    requested_model=self.requested_model,
                     language=language,
                     task="transcribe",
                     beam_size=self.config.whisper.beam_size,
@@ -253,8 +255,11 @@ class Session:
             message.append(
                 FinalMessage(
                     segment_id=self._next_segment_id,
-                    start_ms=round((self._committed_seconds) * 1000),
-                    end_ms=round((self._committed_seconds + result.duration_s) * 1000),
+                    start_ms=round(self._consumed_samples * 1000 / SAMPLE_RATE),
+                    end_ms=round((self._consumed_samples + audio.size) * 1000 / SAMPLE_RATE),
+                    whisper_model=result.spec.model,
+                    whisper_device=result.spec.device,
+                    whisper_compute_type=result.spec.compute_type,
                     src_lang=result.language,
                     src_lang_prob=round(float(result.language_probability), 4),
                     text_src=text_src,
@@ -263,7 +268,6 @@ class Session:
             )
             self._next_segment_id += 1
 
-        self._committed_seconds += audio.size / SAMPLE_RATE
         self._reset_current()
         return message
 
@@ -273,6 +277,7 @@ class Session:
         try:
             result = await self.engine.transcribe(
                 trimmed,
+                requested_model=self.requested_model,
                 language=self._locked_language
                 or (None if self.source_lang == "auto" else self.source_lang),
                 task="transcribe",
@@ -365,6 +370,7 @@ class Session:
         return np.concatenate(self._current_chunks).astype(np.float32)
 
     def _reset_current(self) -> None:
+        self._consumed_samples += sum(chunk.size for chunk in self._current_chunks)
         self._current_chunks.clear()
         self._current_seconds = 0.0
         self._speech_seen = False

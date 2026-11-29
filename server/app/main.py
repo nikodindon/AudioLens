@@ -251,6 +251,7 @@ def create_app(
                 raise HTTPException(status_code=503, detail=str(exc)) from exc
             result = await engine.transcribe(
                 audio,
+                requested_model=spec.model,
                 language=None if source_lang == "auto" else source_lang,
                 task="transcribe",
                 beam_size=current.whisper.beam_size,
@@ -286,9 +287,9 @@ def create_app(
                 "src_lang": result.language,
                 "src_lang_prob": round(float(result.language_probability), 4),
                 "duration_s": round(result.duration_s, 2),
-                "model": spec.model,
-                "device": spec.device,
-                "compute_type": spec.compute_type,
+                "model": result.spec.model,
+                "device": result.spec.device,
+                "compute_type": result.spec.compute_type,
                 "segments": segments,
             }
         finally:
@@ -393,7 +394,7 @@ def create_app(
             )
             return
 
-        session = Session(current, engine_ref, app.state.translator)
+        session = Session(current, engine_ref, app.state.translator, requested_model=spec.model)
         session.set_live_config(
             source_lang=message.source_lang,
             target_lang=message.target_lang,

@@ -251,3 +251,19 @@ async def test_lazy_segment_order_and_boundaries_are_preserved(config_factory, m
         (0.0, 0.5, "one"),
         (0.7, 1.2, "two"),
     ]
+
+
+async def test_concurrent_models_with_single_entry_cache(config_factory, monkeypatch):
+    import asyncio
+
+    config = config_factory(whisper={"allowed_models": ["tiny", "base"], "max_loaded_models": 1})
+    monkeypatch.setattr(WhisperEngine, "_construct", lambda self, spec: _FakeModel(spec))
+    engine = WhisperEngine(config)
+    audio = np.zeros(1600, dtype=np.float32)
+    tiny, base = await asyncio.gather(
+        engine.transcribe(audio, requested_model="tiny"),
+        engine.transcribe(audio, requested_model="base"),
+    )
+    assert tiny.spec.model == "tiny"
+    assert base.spec.model == "base"
+    assert len(engine.loaded_models()) == 1
